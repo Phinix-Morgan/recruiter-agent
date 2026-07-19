@@ -23,4 +23,4 @@ ENV PORT=8000
 EXPOSE 8000
 
 # shell form so $PORT gets expanded
-CMD gunicorn -w 2 -b 0.0.0.0:$PORT --timeout 120 app:app
+CMD gunicorn --preload -w 2 -b 0.0.0.0:$PORT --timeout 120 app:app
