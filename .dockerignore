@@ -1,0 +1,13 @@
+.venv
+__pycache__
+**/__pycache__
+*.pyc
+.env
+credentials.json
+token.json
+instance/
+resumes/*
+!resumes/.gitkeep
+.git
+.gitignore
+README.md

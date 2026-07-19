@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block title %}Dashboard · Recruitment Agent{% endblock %}
+{% block content %}
+<h1>Recruitment Agent</h1>
+<h2>Screening dashboard {% if not auto_reject %}· rejections also need approval{% endif %}</h2>
+
+<div class="stats">
+  <div class="stat"><div class="num">{{ stats.total }}</div><div class="label">Total applicants</div></div>
+  <div class="stat"><div class="num">{{ stats.approved_pending }}</div><div class="label">Awaiting your approval</div></div>
+  <div class="stat"><div class="num">{{ stats.accepted_sent }}</div><div class="label">Accepted &amp; notified</div></div>
+  <div class="stat"><div class="num">{{ stats.rejected }}</div><div class="label">Rejected</div></div>
+</div>
+
+<form action="{{ url_for('check_inbox') }}" method="post">
+  <button type="submit">Check inbox for new resumes</button>
+</form>
+
+<div style="height:24px"></div>
+<h2 style="margin-bottom:12px;">Awaiting acceptance approval</h2>
+{% if approved_pending %}
+  {% for a in approved_pending %}
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <div class="name">{{ a.name or "Unknown name" }}</div>
+        <div class="email">{{ a.email or "no email found" }} &middot; via {{ a.source }}</div>
+      </div>
+      <div class="score high">{{ a.score }}/100</div>
+    </div>
+    <div class="reasoning">{{ a.ai_reasoning }}</div>
+    <div class="actions">
+      <form action="{{ url_for('approve', applicant_id=a.id) }}" method="post">
+        <button type="submit">Approve &amp; send acceptance</button>
+      </form>
+      <form action="{{ url_for('reject', applicant_id=a.id) }}" method="post">
+        <button type="submit" class="danger">Reject instead</button>
+      </form>
+    </div>
+  </div>
+  {% endfor %}
+{% else %}
+  <div class="empty">No applicants waiting on you right now.</div>
+{% endif %}
+
+{% if not auto_reject %}
+<div style="height:24px"></div>
+<h2 style="margin-bottom:12px;">Awaiting rejection approval</h2>
+{% if rejected_pending %}
+  {% for a in rejected_pending %}
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <div class="name">{{ a.name or "Unknown name" }}</div>
+        <div class="email">{{ a.email or "no email found" }} &middot; via {{ a.source }}</div>
+      </div>
+      <div class="score low">{{ a.score }}/100</div>
+    </div>
+    <div class="reasoning">{{ a.ai_reasoning }}</div>
+    <div class="actions">
+      <form action="{{ url_for('reject', applicant_id=a.id) }}" method="post">
+        <button type="submit" class="danger">Confirm &amp; send rejection</button>
+      </form>
+    </div>
+  </div>
+  {% endfor %}
+{% else %}
+  <div class="empty">Nothing waiting here.</div>
+{% endif %}
+{% endif %}
+{% endblock %}

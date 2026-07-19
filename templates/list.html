@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<h1>{{ title }}</h1>
+<h2>{{ applicants|length }} applicant(s)</h2>
+
+{% if applicants %}
+  {% for a in applicants %}
+  <div class="card">
+    <div class="card-head">
+      <div>
+        <div class="name">{{ a.name or "Unknown name" }}</div>
+        <div class="email">{{ a.email or "no email found" }} &middot; via {{ a.source }} &middot; status: {{ a.status }}</div>
+      </div>
+      <div class="score {{ 'high' if a.score >= 65 else 'low' }}">{{ a.score }}/100</div>
+    </div>
+    <div class="reasoning">{{ a.ai_reasoning }}</div>
+  </div>
+  {% endfor %}
+{% else %}
+  <div class="empty">Nothing here yet.</div>
+{% endif %}
+{% endblock %}

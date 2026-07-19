@@ -1,0 +1,40 @@
+services:
+  - type: web
+    name: recruitment-agent
+    runtime: docker
+    dockerfilePath: ./Dockerfile
+    plan: starter
+    healthCheckPath: /
+    disk:
+      name: recruitment-agent-data
+      mountPath: /app/instance
+      sizeGB: 1
+    envVars:
+      - key: SECRET_KEY
+        generateValue: true
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GEMINI_MODEL
+        value: gemini-3.5-flash
+      - key: JOB_TITLE
+        sync: false
+      - key: JOB_DESCRIPTION
+        sync: false
+      - key: REQUIRED_SKILLS
+        sync: false
+      - key: MIN_SCORE_TO_ADVANCE
+        value: "65"
+      - key: RECRUITER_NAME
+        sync: false
+      - key: RECRUITER_EMAIL
+        sync: false
+      - key: GMAIL_LABEL
+        value: Applications
+      - key: AUTO_SEND_REJECTIONS
+        value: "true"
+      - key: GMAIL_CREDENTIALS_JSON
+        sync: false
+      - key: GMAIL_TOKEN_JSON
+        sync: false
+      - key: RENDER
+        value: "true"

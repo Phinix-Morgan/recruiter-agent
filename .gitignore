@@ -1,0 +1,7 @@
+.env
+token.json
+credentials.json
+instance/
+resumes/
+__pycache__/
+.venv/

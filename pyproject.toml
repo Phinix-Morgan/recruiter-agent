@@ -1,0 +1,21 @@
+[project]
+name = "recruitment-agent"
+version = "0.1.0"
+description = "Flask recruitment agent: Gemini-screened resumes with human-approved acceptance emails"
+requires-python = ">=3.10"
+dependencies = [
+    "flask==3.0.3",
+    "flask-sqlalchemy==3.1.1",
+    "python-dotenv==1.0.1",
+    "google-genai==1.2.0",
+    "google-api-python-client==2.149.0",
+    "google-auth-httplib2==0.2.0",
+    "google-auth-oauthlib==1.2.1",
+    "pypdf==5.1.0",
+    "python-docx==1.1.2",
+    "werkzeug==3.0.4",
+    "gunicorn==23.0.0",
+]
+
+[tool.uv]
+package = false
