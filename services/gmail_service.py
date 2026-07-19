@@ -23,12 +23,16 @@ def _bootstrap_from_env():
     or token.json yet. If their contents were provided as env vars, write
     them out once so the normal file-based flow below just works.
     """
-    os.makedirs(os.path.dirname(Config.GMAIL_CREDENTIALS_FILE), exist_ok=True)
+    cred_dir = os.path.dirname(Config.GMAIL_CREDENTIALS_FILE)
+    if cred_dir:
+        os.makedirs(cred_dir, exist_ok=True)
     if Config.GMAIL_CREDENTIALS_JSON and not os.path.exists(Config.GMAIL_CREDENTIALS_FILE):
         with open(Config.GMAIL_CREDENTIALS_FILE, "w") as f:
             f.write(Config.GMAIL_CREDENTIALS_JSON)
 
-    os.makedirs(os.path.dirname(Config.GMAIL_TOKEN_FILE), exist_ok=True)
+    token_dir = os.path.dirname(Config.GMAIL_TOKEN_FILE)
+    if token_dir:
+        os.makedirs(token_dir, exist_ok=True)
     if Config.GMAIL_TOKEN_JSON and not os.path.exists(Config.GMAIL_TOKEN_FILE):
         with open(Config.GMAIL_TOKEN_FILE, "w") as f:
             f.write(Config.GMAIL_TOKEN_JSON)
