@@ -204,5 +204,283 @@ needing any browser interaction on the server side.
 
 > Reminder: there's still no login on the dashboard routes (see note above).
 > A public Render URL that can send email on your behalf without auth is a
-> real risk — say the word and I'll add basic auth or Flask-Login before
-> you share the link with anyone.
+
+
+
+<div align="center">
+
+# 🤖 Recruiter Agent
+
+### AI-Powered Recruitment Automation Platform
+
+Automatically screen resumes with Gemini, manage applicants, integrate with Gmail, and keep humans in control of hiring decisions.
+
+<br>
+
+![Python](https://img.shields.io/badge/Python-3.10+-181717?style=for-the-badge&logo=python)
+![Flask](https://img.shields.io/badge/Flask-3.0-181717?style=for-the-badge&logo=flask)
+![Gemini](https://img.shields.io/badge/Gemini-AI-181717?style=for-the-badge&logo=google)
+![SQLite](https://img.shields.io/badge/SQLite-181717?style=for-the-badge&logo=sqlite)
+![Docker](https://img.shields.io/badge/Docker-181717?style=for-the-badge&logo=docker)
+![Render](https://img.shields.io/badge/Render-181717?style=for-the-badge&logo=render)
+![License](https://img.shields.io/badge/MIT-181717?style=for-the-badge)
+
+</div>
+
+---
+
+# Overview
+
+Recruiter Agent is an AI-powered hiring automation platform that processes resumes from both Gmail and a public application portal.
+
+The system extracts resume content, evaluates candidates using Google's Gemini model against configurable job requirements, assigns a match score, and routes applicants through a human-in-the-loop approval workflow before acceptance emails are sent.
+
+---
+
+# Features
+
+## AI
+
+- Gemini Resume Screening
+- AI Match Scoring
+- Structured JSON Responses
+- Prompt Engineering
+- Human-in-the-Loop Decisions
+
+---
+
+## Recruitment
+
+- Resume Upload Portal
+- Gmail Inbox Processing
+- PDF Resume Parsing
+- DOCX Resume Parsing
+- Automatic Applicant Classification
+- Approval Queue
+- Rejection Queue
+
+---
+
+## Automation
+
+- Automatic Resume Extraction
+- Automatic Gmail Processing
+- Email Notifications
+- Duplicate Email Detection
+- Applicant Tracking
+- Retry Handling
+- Persistent Storage
+
+---
+
+## Backend
+
+- Flask
+- SQLAlchemy
+- SQLite
+- Gmail API
+- Google OAuth
+- REST Endpoints
+
+---
+
+## Deployment
+
+- Docker
+- Render
+- uv
+- Environment Configuration
+
+---
+
+# Architecture
+
+```text
+                    Applicants
+                   /          \
+                  /            \
+         Upload Portal      Gmail Inbox
+                  \            /
+                   \          /
+                Resume Parser
+                       │
+                       ▼
+              PDF / DOCX Extraction
+                       │
+                       ▼
+                Gemini AI Screening
+                       │
+              Match Score + Reasoning
+                       │
+          ┌────────────┴─────────────┐
+          ▼                          ▼
+ Approved (Pending)           Rejected
+          │                          │
+ Human Approval               Auto Reject
+          │                          │
+          ▼                          ▼
+ Acceptance Email           Rejection Email
+```
+
+---
+
+# Workflow
+
+1. Applicant submits a resume.
+2. Resume text is extracted.
+3. Gemini evaluates the resume.
+4. AI generates:
+   - Match score
+   - Candidate information
+   - Reasoning
+5. Applicant is stored in SQLite.
+6. Approved applicants wait for recruiter approval.
+7. Acceptance email is sent after manual approval.
+8. Rejected candidates can be automatically notified.
+
+---
+
+# Tech Stack
+
+| Category | Technologies |
+|-----------|--------------|
+| Language | Python |
+| Framework | Flask |
+| AI | Gemini |
+| Database | SQLite |
+| ORM | SQLAlchemy |
+| Email | Gmail API |
+| Resume Parsing | PyPDF, python-docx |
+| Deployment | Docker, Render |
+| Package Manager | uv |
+
+---
+
+# Folder Structure
+
+```text
+recruiter-agent/
+
+├── services/
+│   ├── pipeline.py
+│   ├── gmail_service.py
+│   ├── gemini_service.py
+│   ├── resume_parser.py
+│   └── email_templates.py
+│
+├── templates/
+│
+├── instance/
+│
+├── app.py
+├── config.py
+├── models.py
+├── Dockerfile
+├── render.yaml
+└── pyproject.toml
+```
+
+---
+
+# Key Components
+
+### Resume Parser
+
+- PDF Support
+- DOCX Support
+
+### Gemini AI
+
+- Resume Analysis
+- Candidate Scoring
+- Skill Matching
+- Structured Output
+
+### Gmail Integration
+
+- Read Applications
+- Send Emails
+- OAuth Authentication
+
+### Dashboard
+
+- Applicant Statistics
+- Approval Queue
+- Rejection Queue
+- Applicant Lists
+
+---
+
+# Local Setup
+
+```bash
+git clone https://github.com/Phinix-Morgan/recruiter-agent.git
+
+cd recruiter-agent
+
+uv sync
+
+cp .env.example .env
+
+uv run python app.py
+```
+
+---
+
+# Docker
+
+```bash
+docker build -t recruiter-agent .
+
+docker run -p 5000:5000 recruiter-agent
+```
+
+---
+
+# Deployment
+
+Supports deployment on:
+
+- Render
+- Docker
+- Any Linux VPS
+
+---
+
+# Screenshots
+
+| Dashboard | Applicant Upload |
+|------------|------------------|
+| Image Here | Image Here |
+
+| Gmail Integration | Approval Queue |
+|-------------------|----------------|
+| Image Here | Image Here |
+
+---
+
+# Future Improvements
+
+- Multi-role hiring
+- Calendar scheduling
+- Interview management
+- Authentication
+- Admin roles
+- Analytics dashboard
+- Resume embeddings
+- RAG-powered candidate search
+- Multi-company support
+
+---
+
+# License
+
+MIT License
+
+---
+
+<div align="center">
+
+### Built with Flask • Gemini • Gmail API • SQLAlchemy • Docker • Render
+
+</div>
