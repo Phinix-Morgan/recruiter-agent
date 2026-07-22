@@ -1,70 +1,161 @@
 {% extends "base.html" %}
-{% block title %}Dashboard · Recruitment Agent{% endblock %}
+{% block title %}Dashboard · RecruitAI{% endblock %}
 {% block content %}
-<h1>Recruitment Agent</h1>
-<h2>Screening dashboard {% if not auto_reject %}· rejections also need approval{% endif %}</h2>
+
+<div class="page-header">
+  <h1 class="page-title">Screening Dashboard</h1>
+  <p class="page-subtitle">
+    AI-powered recruitment pipeline
+    {% if not auto_reject %} · Manual rejection review enabled{% endif %}
+  </p>
+</div>
 
 <div class="stats">
-  <div class="stat"><div class="num">{{ stats.total }}</div><div class="label">Total applicants</div></div>
-  <div class="stat"><div class="num">{{ stats.approved_pending }}</div><div class="label">Awaiting your approval</div></div>
-  <div class="stat"><div class="num">{{ stats.accepted_sent }}</div><div class="label">Accepted &amp; notified</div></div>
-  <div class="stat"><div class="num">{{ stats.rejected }}</div><div class="label">Rejected</div></div>
+  <div class="stat">
+    <div class="stat-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
+      </svg>
+    </div>
+    <div class="num">{{ stats.total }}</div>
+    <div class="label">Total Applicants</div>
+  </div>
+
+  <div class="stat">
+    <div class="stat-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+      </svg>
+    </div>
+    <div class="num">{{ stats.approved_pending }}</div>
+    <div class="label">Awaiting Approval</div>
+  </div>
+
+  <div class="stat">
+    <div class="stat-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/>
+      </svg>
+    </div>
+    <div class="num">{{ stats.accepted_sent }}</div>
+    <div class="label">Accepted &amp; Notified</div>
+  </div>
+
+  <div class="stat">
+    <div class="stat-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/>
+      </svg>
+    </div>
+    <div class="num">{{ stats.rejected }}</div>
+    <div class="label">Rejected</div>
+  </div>
 </div>
 
 <form action="{{ url_for('check_inbox') }}" method="post">
-  <button type="submit">Check inbox for new resumes</button>
+  <button type="submit" class="btn-cta">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+      <polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/>
+      <path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>
+    </svg>
+    Check Inbox for New Resumes
+  </button>
 </form>
 
-<div style="height:24px"></div>
-<h2 style="margin-bottom:12px;">Awaiting acceptance approval</h2>
+<div class="section-header">
+  <span class="section-title">Awaiting Acceptance Approval</span>
+  {% if approved_pending %}<span class="section-badge">{{ approved_pending|length }}</span>{% endif %}
+  <span class="section-line"></span>
+</div>
+
 {% if approved_pending %}
   {% for a in approved_pending %}
   <div class="card">
+    <div class="card-accent-bar green"></div>
     <div class="card-head">
-      <div>
-        <div class="name">{{ a.name or "Unknown name" }}</div>
-        <div class="email">{{ a.email or "no email found" }} &middot; via {{ a.source }}</div>
+      <div class="card-meta">
+        <div class="name">{{ a.name or "Unknown Applicant" }}</div>
+        <div class="meta-row">
+          <span class="email">{{ a.email or "No email found" }}</span>
+          <span class="meta-dot"></span>
+          <span class="meta-pill source">{{ a.source }}</span>
+        </div>
       </div>
-      <div class="score high">{{ a.score }}/100</div>
+      <div class="score-badge high">
+        <span class="score-num">{{ a.score }}</span>
+        <span class="score-label">/ 100</span>
+      </div>
     </div>
     <div class="reasoning">{{ a.ai_reasoning }}</div>
     <div class="actions">
       <form action="{{ url_for('approve', applicant_id=a.id) }}" method="post">
-        <button type="submit">Approve &amp; send acceptance</button>
+        <button type="submit" class="approve">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+          Approve &amp; Send Acceptance
+        </button>
       </form>
       <form action="{{ url_for('reject', applicant_id=a.id) }}" method="post">
-        <button type="submit" class="danger">Reject instead</button>
+        <button type="submit" class="danger">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          Reject Instead
+        </button>
       </form>
     </div>
   </div>
   {% endfor %}
 {% else %}
-  <div class="empty">No applicants waiting on you right now.</div>
+  <div class="empty">
+    <div class="empty-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+    </div>
+    No applicants waiting on your approval right now.
+  </div>
 {% endif %}
 
 {% if not auto_reject %}
-<div style="height:24px"></div>
-<h2 style="margin-bottom:12px;">Awaiting rejection approval</h2>
+<div class="section-header">
+  <span class="section-title">Awaiting Rejection Approval</span>
+  {% if rejected_pending %}<span class="section-badge">{{ rejected_pending|length }}</span>{% endif %}
+  <span class="section-line"></span>
+</div>
+
 {% if rejected_pending %}
   {% for a in rejected_pending %}
   <div class="card">
+    <div class="card-accent-bar red"></div>
     <div class="card-head">
-      <div>
-        <div class="name">{{ a.name or "Unknown name" }}</div>
-        <div class="email">{{ a.email or "no email found" }} &middot; via {{ a.source }}</div>
+      <div class="card-meta">
+        <div class="name">{{ a.name or "Unknown Applicant" }}</div>
+        <div class="meta-row">
+          <span class="email">{{ a.email or "No email found" }}</span>
+          <span class="meta-dot"></span>
+          <span class="meta-pill source">{{ a.source }}</span>
+        </div>
       </div>
-      <div class="score low">{{ a.score }}/100</div>
+      <div class="score-badge low">
+        <span class="score-num">{{ a.score }}</span>
+        <span class="score-label">/ 100</span>
+      </div>
     </div>
     <div class="reasoning">{{ a.ai_reasoning }}</div>
     <div class="actions">
       <form action="{{ url_for('reject', applicant_id=a.id) }}" method="post">
-        <button type="submit" class="danger">Confirm &amp; send rejection</button>
+        <button type="submit" class="danger">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          Confirm &amp; Send Rejection
+        </button>
       </form>
     </div>
   </div>
   {% endfor %}
 {% else %}
-  <div class="empty">Nothing waiting here.</div>
+  <div class="empty">
+    <div class="empty-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
+    </div>
+    Nothing waiting here.
+  </div>
 {% endif %}
 {% endif %}
+
 {% endblock %}

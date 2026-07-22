@@ -1,23 +1,48 @@
 {% extends "base.html" %}
-{% block title %}{{ title }}{% endblock %}
+{% block title %}{{ title }} · RecruitAI{% endblock %}
 {% block content %}
-<h1>{{ title }}</h1>
-<h2>{{ applicants|length }} applicant(s)</h2>
+
+<div class="page-header">
+  <h1 class="page-title">{{ title }}</h1>
+  <p class="page-subtitle">{{ applicants|length }} applicant{{ 's' if applicants|length != 1 else '' }} total</p>
+</div>
 
 {% if applicants %}
   {% for a in applicants %}
   <div class="card">
+    {% if a.score >= 65 %}
+      <div class="card-accent-bar green"></div>
+    {% else %}
+      <div class="card-accent-bar red"></div>
+    {% endif %}
     <div class="card-head">
-      <div>
-        <div class="name">{{ a.name or "Unknown name" }}</div>
-        <div class="email">{{ a.email or "no email found" }} &middot; via {{ a.source }} &middot; status: {{ a.status }}</div>
+      <div class="card-meta">
+        <div class="name">{{ a.name or "Unknown Applicant" }}</div>
+        <div class="meta-row">
+          <span class="email">{{ a.email or "No email found" }}</span>
+          <span class="meta-dot"></span>
+          <span class="meta-pill source">{{ a.source }}</span>
+          <span class="meta-dot"></span>
+          <span class="meta-pill {{ 'status-accepted' if a.status in ['accepted','approved'] else 'status-rejected' }}">
+            {{ a.status }}
+          </span>
+        </div>
       </div>
-      <div class="score {{ 'high' if a.score >= 65 else 'low' }}">{{ a.score }}/100</div>
+      <div class="score-badge {{ 'high' if a.score >= 65 else 'low' }}">
+        <span class="score-num">{{ a.score }}</span>
+        <span class="score-label">/ 100</span>
+      </div>
     </div>
     <div class="reasoning">{{ a.ai_reasoning }}</div>
   </div>
   {% endfor %}
 {% else %}
-  <div class="empty">Nothing here yet.</div>
+  <div class="empty">
+    <div class="empty-icon">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>
+    </div>
+    Nothing here yet.
+  </div>
 {% endif %}
+
 {% endblock %}
