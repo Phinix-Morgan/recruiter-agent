@@ -1,48 +1,170 @@
 {% extends "base.html" %}
+{% from "_components.html" import status_pill, score_chip, avatar, empty_state, source_pill %}
 {% block title %}{{ title }} · RecruitAI{% endblock %}
+
+{% block topbar_eyebrow %}Applicants{% endblock %}
+{% block topbar_title %}{{ title }}{% endblock %}
+
 {% block content %}
 
-<div class="page-header">
-  <h1 class="page-title">{{ title }}</h1>
-  <p class="page-subtitle">{{ applicants|length }} applicant{{ 's' if applicants|length != 1 else '' }} total</p>
-</div>
+<p class="page-lead">{{ applicants|length }} applicant{{ 's' if applicants|length != 1 else '' }} in this view. Read-only reference.</p>
 
 {% if applicants %}
-  {% for a in applicants %}
-  <div class="card">
-    {% if a.score >= 65 %}
-      <div class="card-accent-bar green"></div>
-    {% else %}
-      <div class="card-accent-bar red"></div>
-    {% endif %}
-    <div class="card-head">
-      <div class="card-meta">
-        <div class="name">{{ a.name or "Unknown Applicant" }}</div>
-        <div class="meta-row">
-          <span class="email">{{ a.email or "No email found" }}</span>
-          <span class="meta-dot"></span>
-          <span class="meta-pill source">{{ a.source }}</span>
-          <span class="meta-dot"></span>
-          <span class="meta-pill {{ 'status-accepted' if a.status in ['accepted','approved'] else 'status-rejected' }}">
-            {{ a.status }}
-          </span>
-        </div>
-      </div>
-      <div class="score-badge {{ 'high' if a.score >= 65 else 'low' }}">
-        <span class="score-num">{{ a.score }}</span>
-        <span class="score-label">/ 100</span>
-      </div>
-    </div>
-    <div class="reasoning">{{ a.ai_reasoning }}</div>
+<div class="toolbar">
+  <div class="search-field">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+    <input type="search" id="listSearch" placeholder="Search by name or email" aria-label="Search applicants" data-search-input>
   </div>
-  {% endfor %}
+  <div class="segmented" role="group" aria-label="Filter by source">
+    <button type="button" class="seg-btn active" data-source-filter="all">All sources</button>
+    <button type="button" class="seg-btn" data-source-filter="email">Email</button>
+    <button type="button" class="seg-btn" data-source-filter="upload">Upload</button>
+  </div>
+  <div class="segmented" role="group" aria-label="Sort applicants">
+    <button type="button" class="seg-btn active" data-sort="newest">Newest</button>
+    <button type="button" class="seg-btn" data-sort="score">Match</button>
+    <button type="button" class="seg-btn" data-sort="name">Name</button>
+  </div>
+</div>
+
+<div class="table-wrap">
+  <table class="data-table">
+    <thead>
+      <tr>
+        <th scope="col">Applicant</th>
+        <th scope="col">Status</th>
+        <th scope="col">Source</th>
+        <th scope="col">Match</th>
+        <th scope="col">Applied</th>
+        <th scope="col" class="col-actions"><span class="sr-only">Details</span></th>
+      </tr>
+    </thead>
+    <tbody data-sort-body>
+      {% for a in applicants %}
+      <tr class="data-row" data-row
+          data-group="{{ 'approved' if a.status in ['approved_pending', 'accepted_sent'] else ('rejected' if a.status in ['rejected', 'rejected_pending'] else 'pending') }}"
+          data-source="{{ a.source or '' }}"
+          data-name="{{ a.name or '' }}" data-email="{{ a.email or '' }}"
+          data-score="{{ a.score if a.score is not none else -1 }}"
+          data-created="{{ a.created_at.isoformat() if a.created_at else '' }}">
+        <td data-label="Applicant">
+          <div class="applicant">
+            {{ avatar(a.name) }}
+            <div class="applicant-text">
+              <span class="applicant-name">{{ a.name or "Unknown applicant" }}</span>
+              <span class="applicant-email">{{ a.email or "No email found" }}</span>
+            </div>
+          </div>
+        </td>
+        <td data-label="Status">{{ status_pill(a.status) }}</td>
+        <td data-label="Source">{{ source_pill(a.source) }}</td>
+        <td data-label="Match">{{ score_chip(a.score) }}</td>
+        <td data-label="Applied" class="mono muted">{{ a.created_at.strftime('%b %d, %Y') if a.created_at else '—' }}</td>
+        <td data-label="Details" class="col-actions">
+          <button type="button" class="btn btn-ghost btn-sm" data-details-toggle="details-{{ a.id }}" aria-expanded="false" aria-controls="details-{{ a.id }}">Details</button>
+        </td>
+      </tr>
+      <tr class="detail-row" id="details-{{ a.id }}" hidden>
+        <td colspan="6">
+          <div class="detail-grid">
+            <div>
+              <span class="detail-label">AI reasoning</span>
+              <p class="detail-text">{{ a.ai_reasoning or "No reasoning recorded." }}</p>
+            </div>
+            <dl class="detail-meta">
+              <div><dt>Status</dt><dd>{{ status_pill(a.status) }}</dd></div>
+              <div><dt>Resume</dt><dd class="mono">{{ a.resume_filename or '—' }}</dd></div>
+              <div><dt>Source</dt><dd>{{ source_pill(a.source) }}</dd></div>
+              <div><dt>Decided</dt><dd class="mono">{{ a.decided_at.strftime('%b %d, %Y · %H:%M') if a.decided_at else '—' }}</dd></div>
+            </dl>
+          </div>
+        </td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+<p class="table-empty" data-empty hidden>No applicants match your search or filters.</p>
 {% else %}
-  <div class="empty">
-    <div class="empty-icon">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>
-    </div>
-    Nothing here yet.
-  </div>
+  {{ empty_state("No applicants yet", "Applicants will appear here once resumes are received through the inbox or the public apply form.") }}
 {% endif %}
 
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  'use strict';
+  var search = document.querySelector('[data-search-input]');
+  var sourceButtons = document.querySelectorAll('[data-source-filter]');
+  var sortButtons = document.querySelectorAll('[data-sort]');
+  var body = document.querySelector('[data-sort-body]');
+  var emptyMsg = document.querySelector('[data-empty]');
+  var pairs = [];
+  var activeSource = 'all';
+  var activeSort = 'newest';
+
+  if (body) {
+    var rows = body.querySelectorAll('tr.data-row');
+    rows.forEach(function (row) {
+      var detail = row.nextElementSibling;
+      pairs.push({ row: row, detail: (detail && detail.classList.contains('detail-row')) ? detail : null });
+    });
+  }
+
+  function applyFilters() {
+    var query = (search && search.value ? search.value : '').trim().toLowerCase();
+    var visible = 0;
+    pairs.forEach(function (pair) {
+      var row = pair.row;
+      var source = row.getAttribute('data-source') || '';
+      var haystack = [row.getAttribute('data-name'), row.getAttribute('data-email')].join(' ').toLowerCase();
+      var matches = (activeSource === 'all' || source === activeSource) && (!query || haystack.indexOf(query) !== -1);
+      row.hidden = !matches;
+      if (pair.detail && !matches) pair.detail.hidden = true;
+      if (matches) visible++;
+    });
+    if (emptyMsg) emptyMsg.hidden = visible !== 0;
+  }
+
+  function applySort() {
+    if (!body || !pairs.length) return;
+    var sorted = pairs.slice();
+    if (activeSort === 'score') {
+      sorted.sort(function (x, y) {
+        return (parseInt(y.row.getAttribute('data-score'), 10) || 0) - (parseInt(x.row.getAttribute('data-score'), 10) || 0);
+      });
+    } else if (activeSort === 'name') {
+      sorted.sort(function (x, y) {
+        return (x.row.getAttribute('data-name') || '').localeCompare(y.row.getAttribute('data-name') || '');
+      });
+    } else {
+      sorted.sort(function (x, y) {
+        return (y.row.getAttribute('data-created') || '').localeCompare(x.row.getAttribute('data-created') || '');
+      });
+    }
+    sorted.forEach(function (pair) {
+      body.appendChild(pair.row);
+      if (pair.detail) body.appendChild(pair.detail);
+    });
+  }
+
+  sourceButtons.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      activeSource = btn.getAttribute('data-source-filter');
+      sourceButtons.forEach(function (b) { b.classList.toggle('active', b === btn); });
+      applyFilters();
+    });
+  });
+  sortButtons.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      activeSort = btn.getAttribute('data-sort');
+      sortButtons.forEach(function (b) { b.classList.toggle('active', b === btn); });
+      applySort();
+      applyFilters();
+    });
+  });
+  if (search) search.addEventListener('input', applyFilters);
+})();
+</script>
 {% endblock %}

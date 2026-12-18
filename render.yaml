@@ -24,12 +24,16 @@ services:
         sync: false
       - key: MIN_SCORE_TO_ADVANCE
         value: "65"
+      - key: ROLES_FILE
+        sync: false
       - key: RECRUITER_NAME
         sync: false
       - key: RECRUITER_EMAIL
         sync: false
       - key: GMAIL_LABEL
         value: Applications
+      - key: GMAIL_ROLE_MAP_JSON
+        sync: false
       - key: AUTO_SEND_REJECTIONS
         value: "true"
       - key: GMAIL_CREDENTIALS_JSON

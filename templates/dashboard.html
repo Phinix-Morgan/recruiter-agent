@@ -1,161 +1,282 @@
 {% extends "base.html" %}
+{% from "_components.html" import status_pill, score_chip, avatar, empty_state, source_pill %}
 {% block title %}Dashboard · RecruitAI{% endblock %}
+
+{% block topbar_eyebrow %}Overview{% endblock %}
+{% block topbar_title %}Dashboard{% endblock %}
+
+{% block topbar_actions %}
+  <form action="{{ url_for('check_inbox') }}" method="post" data-loading data-loading-text="Checking…">
+    <button type="submit" class="btn btn-secondary">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>
+      <span class="btn-label">Check inbox</span>
+    </button>
+  </form>
+{% endblock %}
+
 {% block content %}
 
-<div class="page-header">
-  <h1 class="page-title">Screening Dashboard</h1>
-  <p class="page-subtitle">
-    AI-powered recruitment pipeline
-    {% if not auto_reject %} · Manual rejection review enabled{% endif %}
-  </p>
-</div>
+<p class="page-lead">
+  AI-screened applicants awaiting your decision.
+  {% if not auto_reject %}Rejections are held for manual approval.{% endif %}
+</p>
 
 <div class="stats">
   <div class="stat">
-    <div class="stat-icon">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>
-      </svg>
+    <div class="stat-head">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+      <span class="stat-label">Total applicants</span>
     </div>
     <div class="num">{{ stats.total }}</div>
-    <div class="label">Total Applicants</div>
   </div>
 
   <div class="stat">
-    <div class="stat-icon">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
-      </svg>
+    <div class="stat-head">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg>
+      <span class="stat-label">Awaiting approval</span>
     </div>
     <div class="num">{{ stats.approved_pending }}</div>
-    <div class="label">Awaiting Approval</div>
   </div>
 
   <div class="stat">
-    <div class="stat-icon">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/>
-      </svg>
+    <div class="stat-head">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
+      <span class="stat-label">Accepted &amp; notified</span>
     </div>
     <div class="num">{{ stats.accepted_sent }}</div>
-    <div class="label">Accepted &amp; Notified</div>
   </div>
 
   <div class="stat">
-    <div class="stat-icon">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-        <circle cx="12" cy="12" r="10"/><line x1="4.93" y1="4.93" x2="19.07" y2="19.07"/>
-      </svg>
+    <div class="stat-head">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="15" y1="9" x2="9" y2="15"/><line x1="9" y1="9" x2="15" y2="15"/></svg>
+      <span class="stat-label">Rejected</span>
     </div>
     <div class="num">{{ stats.rejected }}</div>
-    <div class="label">Rejected</div>
   </div>
 </div>
 
-<form action="{{ url_for('check_inbox') }}" method="post">
-  <button type="submit" class="btn-cta">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
-      <polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/>
-      <path d="M5.45 5.11L2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>
-    </svg>
-    Check Inbox for New Resumes
-  </button>
-</form>
-
-<div class="section-header">
-  <span class="section-title">Awaiting Acceptance Approval</span>
-  {% if approved_pending %}<span class="section-badge">{{ approved_pending|length }}</span>{% endif %}
-  <span class="section-line"></span>
+<div class="toolbar">
+  <div class="search-field">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+    <input type="search" id="dashSearch" placeholder="Search by name or email" aria-label="Search applicants" data-search-input>
+  </div>
+  <div class="segmented" role="group" aria-label="Filter applicants">
+    <button type="button" class="seg-btn active" data-kind-filter="all">All</button>
+    <button type="button" class="seg-btn" data-kind-filter="approved">Awaiting acceptance</button>
+    <button type="button" class="seg-btn" data-kind-filter="rejected">Awaiting rejection</button>
+  </div>
 </div>
 
-{% if approved_pending %}
-  {% for a in approved_pending %}
-  <div class="card">
-    <div class="card-accent-bar green"></div>
-    <div class="card-head">
-      <div class="card-meta">
-        <div class="name">{{ a.name or "Unknown Applicant" }}</div>
-        <div class="meta-row">
-          <span class="email">{{ a.email or "No email found" }}</span>
-          <span class="meta-dot"></span>
-          <span class="meta-pill source">{{ a.source }}</span>
-        </div>
-      </div>
-      <div class="score-badge high">
-        <span class="score-num">{{ a.score }}</span>
-        <span class="score-label">/ 100</span>
-      </div>
-    </div>
-    <div class="reasoning">{{ a.ai_reasoning }}</div>
-    <div class="actions">
-      <form action="{{ url_for('approve', applicant_id=a.id) }}" method="post">
-        <button type="submit" class="approve">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-          Approve &amp; Send Acceptance
-        </button>
-      </form>
-      <form action="{{ url_for('reject', applicant_id=a.id) }}" method="post">
-        <button type="submit" class="danger">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-          Reject Instead
-        </button>
-      </form>
-    </div>
+<section class="panel" data-panel data-kind="approved">
+  <div class="panel-head">
+    <h2 class="panel-title">Awaiting acceptance approval</h2>
+    {% if approved_pending %}<span class="count-badge">{{ approved_pending|length }}</span>{% endif %}
   </div>
-  {% endfor %}
-{% else %}
-  <div class="empty">
-    <div class="empty-icon">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/><polyline points="22 4 12 14.01 9 11.01"/></svg>
-    </div>
-    No applicants waiting on your approval right now.
+
+  {% if approved_pending %}
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th scope="col">Applicant</th>
+          <th scope="col">Source</th>
+          <th scope="col">Match</th>
+          <th scope="col">Applied</th>
+          <th scope="col" class="col-actions">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for a in approved_pending %}
+        <tr class="data-row" data-row data-kind="approved"
+            data-name="{{ a.name or '' }}" data-email="{{ a.email or '' }}" data-source="{{ a.source or '' }}">
+          <td data-label="Applicant">
+            <div class="applicant">
+              {{ avatar(a.name) }}
+              <div class="applicant-text">
+                <span class="applicant-name">{{ a.name or "Unknown applicant" }}</span>
+                <span class="applicant-email">{{ a.email or "No email found" }}</span>
+              </div>
+            </div>
+          </td>
+          <td data-label="Source">{{ source_pill(a.source) }}</td>
+          <td data-label="Match">{{ score_chip(a.score) }}</td>
+          <td data-label="Applied" class="mono muted">{{ a.created_at.strftime('%b %d, %Y') if a.created_at else '—' }}</td>
+          <td data-label="Actions" class="col-actions">
+            <div class="row-actions">
+              <button type="button" class="btn btn-ghost btn-sm" data-details-toggle="details-{{ a.id }}" aria-expanded="false" aria-controls="details-{{ a.id }}">Details</button>
+              <form action="{{ url_for('approve', applicant_id=a.id) }}" method="post"
+                    data-confirm data-confirm-title="Send acceptance email"
+                    data-confirm-message="This sends the acceptance email to the applicant and cannot be undone."
+                    data-confirm-label="Send acceptance" data-confirm-tone="primary"
+                    data-loading data-loading-text="Sending…">
+                <button type="submit" class="btn btn-primary btn-sm">
+                  <span class="spinner" aria-hidden="true"></span>
+                  <span class="btn-label">Approve</span>
+                </button>
+              </form>
+              <form action="{{ url_for('reject', applicant_id=a.id) }}" method="post"
+                    data-confirm data-confirm-title="Send rejection email"
+                    data-confirm-message="This sends a rejection email to the applicant and cannot be undone."
+                    data-confirm-label="Send rejection" data-confirm-tone="danger"
+                    data-loading data-loading-text="Sending…">
+                <button type="submit" class="btn btn-danger btn-sm">
+                  <span class="spinner" aria-hidden="true"></span>
+                  <span class="btn-label">Reject</span>
+                </button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        <tr class="detail-row" id="details-{{ a.id }}" hidden>
+          <td colspan="5">
+            <div class="detail-grid">
+              <div>
+                <span class="detail-label">AI reasoning</span>
+                <p class="detail-text">{{ a.ai_reasoning or "No reasoning recorded." }}</p>
+              </div>
+              <dl class="detail-meta">
+                <div><dt>Status</dt><dd>{{ status_pill(a.status) }}</dd></div>
+                <div><dt>Resume</dt><dd class="mono">{{ a.resume_filename or '—' }}</dd></div>
+                <div><dt>Applied</dt><dd class="mono">{{ a.created_at.strftime('%b %d, %Y · %H:%M') if a.created_at else '—' }}</dd></div>
+              </dl>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
   </div>
-{% endif %}
+  <p class="table-empty" data-empty hidden>No applicants match your search.</p>
+  {% else %}
+    {{ empty_state("Nothing awaiting approval", "New AI-approved applicants will appear here for a final acceptance decision.") }}
+  {% endif %}
+</section>
 
 {% if not auto_reject %}
-<div class="section-header">
-  <span class="section-title">Awaiting Rejection Approval</span>
-  {% if rejected_pending %}<span class="section-badge">{{ rejected_pending|length }}</span>{% endif %}
-  <span class="section-line"></span>
-</div>
-
-{% if rejected_pending %}
-  {% for a in rejected_pending %}
-  <div class="card">
-    <div class="card-accent-bar red"></div>
-    <div class="card-head">
-      <div class="card-meta">
-        <div class="name">{{ a.name or "Unknown Applicant" }}</div>
-        <div class="meta-row">
-          <span class="email">{{ a.email or "No email found" }}</span>
-          <span class="meta-dot"></span>
-          <span class="meta-pill source">{{ a.source }}</span>
-        </div>
-      </div>
-      <div class="score-badge low">
-        <span class="score-num">{{ a.score }}</span>
-        <span class="score-label">/ 100</span>
-      </div>
-    </div>
-    <div class="reasoning">{{ a.ai_reasoning }}</div>
-    <div class="actions">
-      <form action="{{ url_for('reject', applicant_id=a.id) }}" method="post">
-        <button type="submit" class="danger">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-          Confirm &amp; Send Rejection
-        </button>
-      </form>
-    </div>
+<section class="panel" data-panel data-kind="rejected">
+  <div class="panel-head">
+    <h2 class="panel-title">Awaiting rejection approval</h2>
+    {% if rejected_pending %}<span class="count-badge">{{ rejected_pending|length }}</span>{% endif %}
   </div>
-  {% endfor %}
-{% else %}
-  <div class="empty">
-    <div class="empty-icon">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>
-    </div>
-    Nothing waiting here.
+
+  {% if rejected_pending %}
+  <div class="table-wrap">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th scope="col">Applicant</th>
+          <th scope="col">Source</th>
+          <th scope="col">Match</th>
+          <th scope="col">Applied</th>
+          <th scope="col" class="col-actions">Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for a in rejected_pending %}
+        <tr class="data-row" data-row data-kind="rejected"
+            data-name="{{ a.name or '' }}" data-email="{{ a.email or '' }}" data-source="{{ a.source or '' }}">
+          <td data-label="Applicant">
+            <div class="applicant">
+              {{ avatar(a.name) }}
+              <div class="applicant-text">
+                <span class="applicant-name">{{ a.name or "Unknown applicant" }}</span>
+                <span class="applicant-email">{{ a.email or "No email found" }}</span>
+              </div>
+            </div>
+          </td>
+          <td data-label="Source">{{ source_pill(a.source) }}</td>
+          <td data-label="Match">{{ score_chip(a.score) }}</td>
+          <td data-label="Applied" class="mono muted">{{ a.created_at.strftime('%b %d, %Y') if a.created_at else '—' }}</td>
+          <td data-label="Actions" class="col-actions">
+            <div class="row-actions">
+              <button type="button" class="btn btn-ghost btn-sm" data-details-toggle="details-{{ a.id }}" aria-expanded="false" aria-controls="details-{{ a.id }}">Details</button>
+              <form action="{{ url_for('reject', applicant_id=a.id) }}" method="post"
+                    data-confirm data-confirm-title="Send rejection email"
+                    data-confirm-message="This sends a rejection email to the applicant and cannot be undone."
+                    data-confirm-label="Send rejection" data-confirm-tone="danger"
+                    data-loading data-loading-text="Sending…">
+                <button type="submit" class="btn btn-danger btn-sm">
+                  <span class="spinner" aria-hidden="true"></span>
+                  <span class="btn-label">Confirm rejection</span>
+                </button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        <tr class="detail-row" id="details-{{ a.id }}" hidden>
+          <td colspan="5">
+            <div class="detail-grid">
+              <div>
+                <span class="detail-label">AI reasoning</span>
+                <p class="detail-text">{{ a.ai_reasoning or "No reasoning recorded." }}</p>
+              </div>
+              <dl class="detail-meta">
+                <div><dt>Status</dt><dd>{{ status_pill(a.status) }}</dd></div>
+                <div><dt>Resume</dt><dd class="mono">{{ a.resume_filename or '—' }}</dd></div>
+                <div><dt>Applied</dt><dd class="mono">{{ a.created_at.strftime('%b %d, %Y · %H:%M') if a.created_at else '—' }}</dd></div>
+              </dl>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
   </div>
-{% endif %}
+  <p class="table-empty" data-empty hidden>No applicants match your search.</p>
+  {% else %}
+    {{ empty_state("Nothing awaiting rejection approval", "AI-rejected applicants will queue here when manual rejection review is enabled.") }}
+  {% endif %}
+</section>
 {% endif %}
 
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  'use strict';
+  var search = document.querySelector('[data-search-input]');
+  var filterButtons = document.querySelectorAll('[data-kind-filter]');
+  var panels = document.querySelectorAll('[data-panel]');
+  var rows = document.querySelectorAll('tr[data-row]');
+  var activeKind = 'all';
+
+  function apply() {
+    var query = (search && search.value ? search.value : '').trim().toLowerCase();
+    var visible = {};
+
+    rows.forEach(function (row) {
+      var kind = row.getAttribute('data-kind');
+      var haystack = [row.getAttribute('data-name'), row.getAttribute('data-email'), row.getAttribute('data-source')]
+        .join(' ').toLowerCase();
+      var matches = (activeKind === 'all' || kind === activeKind) && (!query || haystack.indexOf(query) !== -1);
+      row.hidden = !matches;
+
+      var detail = row.nextElementSibling;
+      if (detail && detail.classList.contains('detail-row') && !matches) {
+        detail.hidden = true;
+        var toggle = row.querySelector('[data-details-toggle]');
+        if (toggle) toggle.setAttribute('aria-expanded', 'false');
+      }
+      if (matches) visible[kind] = (visible[kind] || 0) + 1;
+    });
+
+    panels.forEach(function (panel) {
+      var kind = panel.getAttribute('data-kind');
+      panel.hidden = activeKind !== 'all' && kind !== activeKind;
+      var emptyMsg = panel.querySelector('[data-empty]');
+      if (emptyMsg) emptyMsg.hidden = !!visible[kind];
+    });
+  }
+
+  filterButtons.forEach(function (btn) {
+    btn.addEventListener('click', function () {
+      activeKind = btn.getAttribute('data-kind-filter');
+      filterButtons.forEach(function (b) { b.classList.toggle('active', b === btn); });
+      apply();
+    });
+  });
+  if (search) search.addEventListener('input', apply);
+})();
+</script>
 {% endblock %}

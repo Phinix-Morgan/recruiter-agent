@@ -6,7 +6,7 @@ from werkzeug.utils import secure_filename
 
 from config import Config
 from models import db, Applicant
-from services import gmail_service
+from services import gmail_service, role_mapping, roles
 from services.pipeline import process_resume
 from services.email_templates import acceptance_email, rejection_email
 
@@ -14,6 +14,9 @@ from services.email_templates import acceptance_email, rejection_email
 def create_app():
     app = Flask(__name__)
     app.config.from_object(Config)
+    app.config["GMAIL_ROLE_MAP"] = role_mapping.load_mapping(
+        Config.GMAIL_ROLE_MAP_JSON
+    )
     os.makedirs(app.config["UPLOAD_FOLDER"], exist_ok=True)
     os.makedirs(os.path.join(os.path.dirname(__file__), "instance"), exist_ok=True)
 
@@ -31,14 +34,24 @@ def register_routes(app):
     @app.route("/apply", methods=["GET", "POST"])
     def apply():
         if request.method == "GET":
-            return render_template("upload.html", job_title=Config.JOB_TITLE)
+            return render_template(
+                "upload.html",
+                job_title=Config.JOB_TITLE,
+                role_groups=roles.grouped_roles(),
+            )
 
         name = request.form.get("name")
         email = request.form.get("email")
         file = request.files.get("resume")
+        role_slug = (request.form.get("role_slug") or "").strip()
+        role = roles.get_role(role_slug)
 
         if not email or not file or file.filename == "":
             flash("Name, email and a resume file are required.", "error")
+            return redirect(url_for("apply"))
+
+        if role is None:
+            flash("Please select a valid role.", "error")
             return redirect(url_for("apply"))
 
         ext = os.path.splitext(file.filename)[1].lower()
@@ -60,6 +73,8 @@ def register_routes(app):
             source="upload",
             fallback_email=email,
             fallback_name=name,
+            role=role,
+            role_assignment_source="upload",
         )
 
         flash("Thanks! Your application has been received.", "success")
@@ -87,8 +102,11 @@ def register_routes(app):
     # ---------- Admin: trigger a mailbox check ----------
     @app.route("/check-inbox", methods=["POST"])
     def check_inbox():
+        mapping = app.config["GMAIL_ROLE_MAP"]
         try:
-            items = gmail_service.fetch_resume_emails()
+            items = gmail_service.fetch_resume_emails(
+                extra_labels=role_mapping.mapped_labels(mapping)
+            )
         except Exception as e:
             flash(f"Inbox check failed: {e}", "error")
             return redirect(url_for("dashboard"))
@@ -96,39 +114,40 @@ def register_routes(app):
         processed = 0
         failed = 0
         for item in items:
+            role, assignment_source, review_reason = role_mapping.resolve_role(
+                mapping, item["recipients"], item["labels"]
+            )
             item_had_failure = False
-            for filename, file_bytes in item["attachments"]:
-                # avoid double-processing the same email if it has multiple attachments loop-wise;
-                # this is fine since each attachment could be a distinct candidate's resume
-                existing = Applicant.query.filter_by(gmail_message_id=item["message_id"]).first()
-                if existing:
-                    continue
+            for attachment in item["attachments"]:
                 try:
                     process_resume(
-                        file_bytes=file_bytes,
-                        filename=filename,
+                        file_bytes=attachment["file_bytes"],
+                        filename=attachment["filename"],
                         source="email",
                         fallback_email=item["sender_email"],
                         fallback_name=item["sender_name"],
                         gmail_message_id=item["message_id"],
+                        role=role,
+                        role_assignment_source=assignment_source,
+                        gmail_attachment_id=attachment["attachment_key"],
+                        review_reason=review_reason,
                     )
                     processed += 1
                 except Exception as e:
-                    # one broken resume (bad PDF, unreadable file, etc.) shouldn't
-                    # stop the rest of the batch from being processed
                     failed += 1
                     item_had_failure = True
-                    print(f"Failed to process {filename} from {item['sender_email']}: {e}")
+                    print(
+                        f"Failed to process {attachment['filename']} "
+                        f"from {item['sender_email']}: {e}"
+                    )
 
             if not item_had_failure:
-                # only mark read once every attachment in this email succeeded —
-                # otherwise leave it unread so the next "check inbox" retries it
                 try:
                     gmail_service.mark_as_read(item["message_id"])
                 except Exception as e:
                     print(f"Failed to mark message {item['message_id']} as read: {e}")
 
-        msg = f"Processed {processed} new application(s) from inbox."
+        msg = f"Processed {processed} attachment(s) from inbox."
         if failed:
             msg += f" {failed} failed and were left unread for retry (check server logs)."
         flash(msg, "success" if not failed else "error")

@@ -31,6 +31,11 @@ class Config:
     REQUIRED_SKILLS = os.environ.get("REQUIRED_SKILLS", "Python, Flask, SQL, Git")
     MIN_SCORE_TO_ADVANCE = int(os.environ.get("MIN_SCORE_TO_ADVANCE", "65"))
 
+    # --- Multi-role registry ---
+    # Optional JSON overlay merged over the built-in roles in services/roles.py.
+    # Leave blank to use only the built-in roles.
+    ROLES_FILE = os.environ.get("ROLES_FILE", "")
+
     # --- Gmail intake/sending ---
     # Both files live on the persistent disk, not the repo — a fresh Docker
     # build has neither, so on first boot they're bootstrapped from the
@@ -50,6 +55,10 @@ class Config:
     # scanning your whole inbox (bank statements, alerts, etc.) and only
     # looking at mail you've actually tagged as job applications.
     GMAIL_LABEL = os.environ.get("GMAIL_LABEL", "Applications")
+
+    # Optional JSON mapping from recipient addresses and/or Gmail label names
+    # to canonical role slugs. Recipient matches take precedence over labels.
+    GMAIL_ROLE_MAP_JSON = os.environ.get("GMAIL_ROLE_MAP_JSON", "")
 
     # Only pull resume attachments with these extensions
     ALLOWED_RESUME_EXT = {".pdf", ".docx"}

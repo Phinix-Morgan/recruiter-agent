@@ -1,0 +1,57 @@
+{# Shared presentational macros. No routes, data access, or side effects. #}
+
+{% macro status_pill(status) -%}
+  {%- if status == 'accepted_sent' -%}
+    {%- set tone = 'success' -%}{%- set label = 'Accepted' -%}
+  {%- elif status == 'approved_pending' -%}
+    {%- set tone = 'warning' -%}{%- set label = 'Awaiting approval' -%}
+  {%- elif status == 'rejected' -%}
+    {%- set tone = 'danger' -%}{%- set label = 'Rejected' -%}
+  {%- elif status == 'rejected_pending' -%}
+    {%- set tone = 'danger' -%}{%- set label = 'Rejection pending' -%}
+  {%- elif status == 'pending' -%}
+    {%- set tone = 'neutral' -%}{%- set label = 'Pending review' -%}
+  {%- else -%}
+    {%- set tone = 'neutral' -%}{%- set label = status or 'Unknown' -%}
+  {%- endif -%}
+  <span class="pill pill-{{ tone }}">{{ label }}</span>
+{%- endmacro %}
+
+{% macro source_pill(source) -%}
+  <span class="pill pill-neutral pill-quiet">{{ source or 'unknown' }}</span>
+{%- endmacro %}
+
+{% macro score_chip(score) -%}
+  <span class="score-chip">
+    <span class="score-value">{{ score if score is not none else '—' }}</span>
+    <span class="score-max">/100</span>
+  </span>
+{%- endmacro %}
+
+{% macro avatar(name) -%}
+  {%- set parts = (name or '').split() -%}
+  {%- set first = parts[0][0] if parts and parts[0] else '?' -%}
+  {%- set last = parts[-1][0] if parts|length > 1 and parts[-1] else '' -%}
+  <span class="avatar" aria-hidden="true">{{ (first ~ last)|upper }}</span>
+{%- endmacro %}
+
+{% macro empty_state(title, message) -%}
+  <div class="empty" role="status">
+    <div class="empty-icon" aria-hidden="true">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M22 12h-6l-2 3h-4l-2-3H2"/>
+        <path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/>
+      </svg>
+    </div>
+    <p class="empty-title">{{ title }}</p>
+    <p class="empty-message">{{ message }}</p>
+  </div>
+{%- endmacro %}
+
+{% macro alert(category, message) -%}
+  {%- set is_error = category == 'error' -%}
+  <div class="alert alert-{{ 'error' if is_error else 'success' }}" role="status">
+    <span class="alert-icon" aria-hidden="true">{{ '!' if is_error else '✓' }}</span>
+    <span class="alert-text">{{ message }}</span>
+  </div>
+{%- endmacro %}

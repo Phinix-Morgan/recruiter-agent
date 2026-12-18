@@ -1,278 +1,164 @@
 {% extends "base.html" %}
 {% block title %}Apply · {{ job_title }} · RecruitAI{% endblock %}
+
+{% block sidebar %}{% endblock %}
+
+{% block topbar %}
+<header class="topbar topbar-public">
+  <a href="{{ url_for('apply') }}" class="brand">
+    <svg class="brand-logo" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg">
+      <rect x="1" y="1" width="30" height="30" rx="9" fill="#8B5CF6"/>
+      <path d="M11 22V10h6.2c2.4 0 4.1 1.6 4.1 3.9 0 1.7-.9 3-2.4 3.6L22 22h-2.8l-2.7-4.2H13.5V22H11zm2.5-6.3h3.4c1.2 0 2-.7 2-1.8 0-1.1-.8-1.8-2-1.8h-3.4v3.6z" fill="#fff"/>
+    </svg>
+    <span class="brand-name">RecruitAI</span>
+  </a>
+</header>
+{% endblock %}
+
+{% block container_class %}container container-narrow{% endblock %}
+
 {% block content %}
 
-<style>
-  .apply-wrap {
-    max-width: 560px;
-    margin: 0 auto;
-  }
-
-  .apply-hero {
-    text-align: center;
-    margin-bottom: 32px;
-  }
-
-  .apply-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
-    background: var(--primary-dim);
-    border: 1px solid rgba(167,139,250,0.3);
-    color: var(--primary);
-    font-size: 11.5px;
-    font-weight: 600;
-    letter-spacing: 0.06em;
-    text-transform: uppercase;
-    padding: 5px 12px;
-    border-radius: 20px;
-    margin-bottom: 18px;
-  }
-
-  .apply-badge svg { width: 12px; height: 12px; }
-
-  .apply-title {
-    font-size: 32px;
-    font-weight: 800;
-    letter-spacing: -0.8px;
-    line-height: 1.15;
-    background: linear-gradient(135deg, #f4f4f5 0%, #a78bfa 100%);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
-    background-clip: text;
-    margin-bottom: 10px;
-  }
-
-  .apply-subtitle {
-    font-size: 15px;
-    color: var(--text-secondary);
-    max-width: 380px;
-    margin: 0 auto;
-  }
-
-  .apply-form-card {
-    background: var(--surface-1);
-    border: 1px solid var(--border-soft);
-    border-radius: var(--radius-xl);
-    padding: 32px;
-    position: relative;
-    overflow: hidden;
-  }
-
-  .apply-form-card::before {
-    content: '';
-    position: absolute;
-    top: 0; left: 0; right: 0;
-    height: 3px;
-    background: linear-gradient(90deg, var(--primary), var(--amber));
-  }
-
-  /* ── Custom file drop zone ── */
-  .file-drop {
-    position: relative;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    padding: 28px 20px;
-    background: var(--bg);
-    border: 1.5px dashed var(--border-bright);
-    border-radius: var(--radius-md);
-    cursor: pointer;
-    transition: var(--transition);
-    text-align: center;
-    gap: 10px;
-  }
-
-  .file-drop:hover {
-    border-color: var(--primary);
-    background: var(--surface-2);
-  }
-
-  .file-drop.has-file {
-    border-color: var(--success);
-    border-style: solid;
-    background: rgba(74,222,128,0.03);
-  }
-
-  .file-drop input[type="file"] {
-    position: absolute;
-    inset: 0;
-    opacity: 0;
-    cursor: pointer;
-    width: 100%;
-    height: 100%;
-  }
-
-  .file-drop-icon {
-    width: 44px;
-    height: 44px;
-    border-radius: 12px;
-    background: var(--primary-dim);
-    color: var(--primary);
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transition: var(--transition);
-  }
-
-  .file-drop.has-file .file-drop-icon {
-    background: var(--success-dim);
-    color: var(--success);
-  }
-
-  .file-drop-icon svg { width: 22px; height: 22px; }
-
-  .file-drop-main {
-    font-size: 14px;
-    font-weight: 600;
-    color: var(--text-primary);
-  }
-
-  .file-drop-main .link {
-    color: var(--primary);
-    text-decoration: underline;
-    text-decoration-color: rgba(167,139,250,0.3);
-    text-underline-offset: 3px;
-  }
-
-  .file-drop-hint {
-    font-size: 12px;
-    color: var(--text-muted);
-    font-family: 'JetBrains Mono', monospace;
-  }
-
-  .file-drop-filename {
-    display: none;
-    font-size: 13px;
-    color: var(--success);
-    font-weight: 600;
-    font-family: 'JetBrains Mono', monospace;
-    word-break: break-all;
-    max-width: 100%;
-  }
-
-  .file-drop.has-file .file-drop-main,
-  .file-drop.has-file .file-drop-hint { display: none; }
-  .file-drop.has-file .file-drop-filename { display: block; }
-
-  /* Submit button — full width, prominent */
-  .submit-btn {
-    width: 100%;
-    justify-content: center;
-    padding: 14px 22px !important;
-    font-size: 14px !important;
-    border-radius: var(--radius-md) !important;
-    margin-top: 8px;
-    letter-spacing: 0.02em;
-  }
-
-  .submit-btn svg { width: 16px !important; height: 16px !important; }
-
-  .form-footer {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    margin-top: 20px;
-    font-size: 12.5px;
-    color: var(--text-muted);
-  }
-
-  .form-footer svg { width: 13px; height: 13px; }
-</style>
-
-<div class="apply-wrap">
-
-  <div class="apply-hero">
-    <div class="apply-badge">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-        <circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="4"/>
-      </svg>
-      Now Hiring
-    </div>
-    <h1 class="apply-title">{{ job_title }}</h1>
-    <p class="apply-subtitle">Submit your resume and our AI will review it within seconds.</p>
-  </div>
-
-  <div class="apply-form-card">
-    <form action="{{ url_for('apply') }}" method="post" enctype="multipart/form-data">
-
-      <div class="form-group">
-        <label class="form-label">Full Name<span class="req">*</span></label>
-        <div class="input-wrap">
-          <span class="input-icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>
-            </svg>
-          </span>
-          <input type="text" name="name" placeholder="Jane Smith" required>
-        </div>
-      </div>
-
-      <div class="form-group">
-        <label class="form-label">Email Address<span class="req">*</span></label>
-        <div class="input-wrap">
-          <span class="input-icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M4 4h16c1.1 0 2 .9 2 2v12c0 1.1-.9 2-2 2H4c-1.1 0-2-.9-2-2V6c0-1.1.9-2 2-2z"/><polyline points="22,6 12,13 2,6"/>
-            </svg>
-          </span>
-          <input type="email" name="email" placeholder="jane@example.com" required>
-        </div>
-      </div>
-
-      <div class="form-group">
-        <label class="form-label">Resume<span class="req">*</span></label>
-        <label class="file-drop" id="fileDrop">
-          <input type="file" name="resume" accept=".pdf,.docx" required id="resumeInput">
-          <div class="file-drop-icon">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/>
-            </svg>
-          </div>
-          <div class="file-drop-main">
-            <span class="link">Click to upload</span> or drag &amp; drop
-          </div>
-          <div class="file-drop-hint">PDF or DOCX · Max 10 MB</div>
-          <div class="file-drop-filename" id="fileName"></div>
-        </label>
-      </div>
-
-      <button type="submit" class="submit-btn">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
-          <line x1="22" y1="2" x2="11" y2="13"/><polygon points="22 2 15 22 11 13 2 9 22 2"/>
-        </svg>
-        Submit Application
-      </button>
-
-    </form>
-  </div>
-
-  <div class="form-footer">
-    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-      <rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>
-    </svg>
-    Your information is encrypted and secure
-  </div>
-
+<div class="public-hero">
+  <span class="public-badge">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="4"/></svg>
+    Now hiring
+  </span>
+  <h1 class="public-title">{{ job_title }}</h1>
+  <p class="public-subtitle">Submit your resume and our team will review it shortly.</p>
 </div>
 
-<script>
-  (function() {
-    const drop  = document.getElementById('fileDrop');
-    const input = document.getElementById('resumeInput');
-    const label = document.getElementById('fileName');
+<div class="card">
+  <form action="{{ url_for('apply') }}" method="post" enctype="multipart/form-data" id="applyForm"
+        data-loading data-loading-text="Submitting…">
 
-    input.addEventListener('change', function() {
-      if (input.files && input.files[0]) {
-        drop.classList.add('has-file');
-        label.textContent = '✓ ' + input.files[0].name;
-      } else {
-        drop.classList.remove('has-file');
+    <div class="field">
+      <label class="field-label" for="applicantName">Full name<span class="req">*</span></label>
+      <div class="input-wrap">
+        <span class="input-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+        </span>
+        <input type="text" id="applicantName" name="name" placeholder="Jane Smith" autocomplete="name" required>
+      </div>
+    </div>
+
+    <div class="field">
+      <label class="field-label" for="applicantEmail">Email address<span class="req">*</span></label>
+      <div class="input-wrap">
+        <span class="input-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><polyline points="3 7 12 13 21 7"/></svg>
+        </span>
+        <input type="email" id="applicantEmail" name="email" placeholder="jane@example.com" autocomplete="email" required>
+      </div>
+    </div>
+
+    <div class="field">
+      <label class="field-label" for="roleSlug">Role applying for<span class="req">*</span></label>
+      <select id="roleSlug" name="role_slug" required>
+        <option value="" disabled selected>Select a role</option>
+        {% for category, group in role_groups.items() %}
+        <optgroup label="{{ category }}">
+          {% for role in group %}
+          <option value="{{ role.slug }}">{{ role.title }}</option>
+          {% endfor %}
+        </optgroup>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="field">
+      <span class="field-label" id="resumeLabel">Resume<span class="req">*</span></span>
+      <label class="file-drop" id="fileDrop" for="resumeInput" aria-describedby="resumeHint">
+        <input type="file" name="resume" accept=".pdf,.docx" required id="resumeInput" aria-labelledby="resumeLabel" aria-describedby="resumeHint">
+        <div class="file-drop-icon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        </div>
+        <div class="file-drop-main"><span class="link">Click to upload</span> or drag and drop</div>
+        <div class="file-drop-hint" id="resumeHint">PDF or DOCX · Max 8 MB</div>
+        <div class="file-drop-filename" id="fileName"></div>
+      </label>
+      <span class="field-error" id="fileError" role="alert" hidden></span>
+    </div>
+
+    <button type="submit" class="btn btn-primary submit-btn">
+      <span class="spinner" aria-hidden="true"></span>
+      <span class="btn-label">Submit application</span>
+    </button>
+
+  </form>
+</div>
+
+<div class="form-footer">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+  Used only to evaluate your application.
+</div>
+
+{% endblock %}
+
+{% block scripts %}
+<script>
+(function () {
+  'use strict';
+  var drop = document.getElementById('fileDrop');
+  var input = document.getElementById('resumeInput');
+  var nameEl = document.getElementById('fileName');
+  var errorEl = document.getElementById('fileError');
+  var form = document.getElementById('applyForm');
+  var MAX_BYTES = 8 * 1024 * 1024;
+  var ALLOWED = ['.pdf', '.docx'];
+
+  function extOf(name) {
+    var i = name.lastIndexOf('.');
+    return i > -1 ? name.slice(i).toLowerCase() : '';
+  }
+
+  function setError(message) {
+    if (!errorEl) return;
+    errorEl.textContent = message || '';
+    errorEl.hidden = !message;
+    drop.classList.toggle('invalid', !!message);
+  }
+
+  function refresh() {
+    var file = input.files && input.files[0];
+    if (!file) {
+      drop.classList.remove('has-file');
+      setError('');
+      return;
+    }
+    if (ALLOWED.indexOf(extOf(file.name)) === -1) {
+      drop.classList.remove('has-file');
+      setError('Please upload a PDF or DOCX file.');
+    } else if (file.size > MAX_BYTES) {
+      drop.classList.remove('has-file');
+      setError('This file is larger than 8 MB.');
+    } else {
+      setError('');
+      drop.classList.add('has-file');
+      if (nameEl) nameEl.textContent = file.name;
+    }
+  }
+
+  if (input) input.addEventListener('change', refresh);
+
+  if (drop) {
+    ['dragenter', 'dragover'].forEach(function (ev) {
+      drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.add('dragover'); });
+    });
+    ['dragleave', 'drop'].forEach(function (ev) {
+      drop.addEventListener(ev, function (e) { e.preventDefault(); drop.classList.remove('dragover'); });
+    });
+  }
+
+  if (form) {
+    form.addEventListener('submit', function (e) {
+      if (errorEl && errorEl.textContent) {
+        e.preventDefault();
+        e.stopPropagation();
+        if (input) input.focus();
       }
     });
-  })();
+  }
+})();
 </script>
-
 {% endblock %}
