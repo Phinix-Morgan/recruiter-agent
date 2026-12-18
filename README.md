@@ -1,525 +1,278 @@
-# Recruitment Agent
+# Recruiter Agent
 
-Flask app that screens incoming resumes (via a Gmail inbox and/or a public
-upload form) using Gemini, auto-classifies applicants as approved/rejected,
-auto-sends rejection emails, and holds acceptance emails for one-click human
-approval.
+**An AI-assisted, multi-role recruitment workflow for intake, evidence-based resume screening, applicant tracking and human-reviewed hiring communications.**
 
-## How it works
+Recruiter Agent accepts PDF/DOCX resumes from a web form or a labeled Gmail inbox, evaluates each application against an explicit job role with Gemini, validates the model's response against resume evidence, and records the resulting recommendation. The recruiter retains control of acceptance emails; ambiguous or insufficient evidence is routed to a review status.
 
-1. Resumes arrive two ways:
-   - Someone emails your recruiting Gmail inbox with a PDF/DOCX attached
-   - Someone fills out `/apply` on this app and uploads their resume
-2. Gemini reads the resume text against your job criteria (set in `.env`)
-   and returns a 0–100 match score + reasoning.
-3. Score >= `MIN_SCORE_TO_ADVANCE` → applicant goes to **Approved (pending)**.
-   Nothing is emailed yet — it waits in the dashboard for you to click
-   **Approve**, which sends the acceptance email.
-4. Score below the threshold → **rejected**. By default this auto-sends a
-   rejection email immediately. Set `AUTO_SEND_REJECTIONS=false` in `.env`
-   if you want to approve rejections too — they'll show up in a separate
-   queue on the dashboard.
-5. `/approved-list` and `/rejected-list` are read-only reference views of
-   everyone in each bucket, sent or not.
+This is a decision-support workflow, not a substitute for qualified human hiring judgment.
 
-## Checklist: what you must replace before this runs
+## Features
 
-Everything below is a placeholder in the repo as delivered. Nothing will
-work until these are real:
+- Applicant-facing upload form and recruiter dashboard.
+- Gmail intake of unread applications carrying configured labels, with attachment-level deduplication.
+- 26 built-in roles with required/preferred skills, experience expectations, evaluation focus and optional role-specific thresholds.
+- Structured Gemini evaluation with resume-quote verification, skill-gap validation, uncertainty handling and review flags.
+- Role assignment from the upload form or Gmail recipient/label mappings.
+- Applicant persistence, review/decision statuses, manual acceptance and rejection communications.
+- SQLite schema migration for existing databases, Docker configuration and Render deployment manifest.
 
-| # | What | Where | Replace with |
-|---|------|-------|---------------|
-| 1 | `.env` file | doesn't exist yet | `cp .env.example .env`, then edit it |
-| 2 | `GEMINI_API_KEY` | `.env` | Real key from https://aistudio.google.com/apikey |
-| 3 | `credentials.json` | `instance/` folder (you create this file) | OAuth client JSON downloaded from Google Cloud Console — see step 3 below |
-| 4 | `RECRUITER_EMAIL` | `.env` | The actual Gmail address you're using to send/receive |
-| 5 | `RECRUITER_NAME` | `.env` | Name shown as the email sender, e.g. "Acme Recruiting" |
-| 6 | `JOB_TITLE`, `JOB_DESCRIPTION`, `REQUIRED_SKILLS` | `.env` | Your actual role details — this is literally what Gemini screens against |
-| 7 | `MIN_SCORE_TO_ADVANCE` | `.env` | Optional to change now — default (65) is a reasonable starting cutoff |
-| 8 | `SECRET_KEY` | `.env` | Any random string (used for Flask sessions/flash messages) |
+## Architecture
 
-Everything else (`app.py`, `models.py`, `services/*`, templates) is
-functional code, not something you edit to "fill in" — you only touch those
-if you want to change behavior (e.g. add auth, change email wording).
-
-`token.json` is **not** something you create — it's generated automatically
-the first time you authorize via the browser popup in step 3.
-
-You'll know you're good to go once `uv run python app.py` starts without
-errors and http://localhost:5000/ loads the dashboard.
-
-## 1. Install dependencies with uv
-
-This project ships a `pyproject.toml` and `uv.lock`, so setup is one command
-(uv creates and manages the virtualenv for you — no manual `venv` step):
-
-```bash
-cd recruitment-agent
-uv sync
+```mermaid
+flowchart TD
+    A[Applicant web upload] --> C[Role resolution]
+    B[Labeled Gmail inbox] --> C
+    C --> D[PDF / DOCX text extraction]
+    D --> E[Gemini role evaluation]
+    E --> F[Evidence and response validation]
+    F --> G[Deterministic decision policy]
+    D -->|Unparseable or missing role| H[Needs review]
+    G --> H
+    G --> I[Approved pending]
+    G --> J[Rejection status]
+    H --> K[(Applicant database)]
+    I --> K
+    J --> K
+    I --> L[Recruiter approval]
+    L --> M[Gmail decision email]
+    J --> N[Review or configured automated rejection]
+    N --> M
 ```
 
-Every subsequent command below is run through `uv run ...` so it uses that
-managed environment automatically — you don't need to activate anything.
-
-If you don't have `uv` yet: `curl -LsSf https://astral.sh/uv/install.sh | sh`
-(or `pip install uv`).
-
-## 2. Get a Gemini API key
-
-1. Go to https://aistudio.google.com/apikey
-2. Create an API key
-3. Copy `.env.example` to `.env`: `cp .env.example .env`
-4. Paste the key into `GEMINI_API_KEY` in `.env`
-
-## 3. Set up Gmail access (for fetching + sending — no IMAP needed)
-
-This app uses the **Gmail API**, not IMAP/SMTP. One OAuth setup covers both
-reading incoming resumes and sending decision emails, which is why there's
-no separate IMAP host/port/app-password to configure.
-
-1. Go to https://console.cloud.google.com/ and create a project (or reuse one)
-2. Enable the **Gmail API**: APIs & Services → Library → search "Gmail API" → Enable
-3. Configure the OAuth consent screen (APIs & Services → OAuth consent screen)
-   — choose "External," fill in the basic app info, and add your own Gmail
-   address as a test user (this keeps it in testing mode, which is fine for
-   personal/internal use)
-4. Create credentials: APIs & Services → Credentials → Create Credentials →
-   OAuth client ID → Application type: **Desktop app**
-5. Download the resulting JSON and save it as `credentials.json` inside the
-   `instance/` folder (create that folder if it doesn't exist: `mkdir instance`)
-6. Set `RECRUITER_EMAIL` in `.env` to the Gmail address you'll use to send/receive
-
-The **first time** you click "Check inbox" or send an email, a browser
-window opens asking you to log into that Gmail account and grant permission.
-After that it caches a `token.json` in `instance/` and won't ask again
-until the token is revoked.
-
-> This relies on a local browser popping up (`run_local_server`), so it's
-> built for running on your own machine. If you deploy this to a headless
-> server later, that step needs to change — ask me when you get there.
-
-## 4. Configure your job criteria
-
-Edit these in `.env` — this is what Gemini scores every resume against:
-- `JOB_TITLE`
-- `JOB_DESCRIPTION`
-- `REQUIRED_SKILLS`
-- `MIN_SCORE_TO_ADVANCE` (0–100 cutoff — start around 60–70 and tune based on results)
-
-## 5. Run it
-
-```bash
-uv run python app.py
-```
-
-- Dashboard: http://localhost:5000/
-- Public apply form: http://localhost:5000/apply
-- Approved list: http://localhost:5000/approved-list
-- Rejected list: http://localhost:5000/rejected-list
-
-Click **"Check inbox for new resumes"** on the dashboard any time to pull
-new applications from Gmail. To automate that instead of clicking a button,
-add APScheduler and poll every few minutes — ask me if you want that wired in.
-
-## Notes / things worth knowing
-
-- Applicant data lives in a local SQLite DB at `instance/recruitment.db`.
-- Uploaded resume files are also saved to `instance/resumes/` for your own records.
-- The Gmail inbox check only looks at **unread** emails carrying the `GMAIL_LABEL`
-  label (default "Applications") with PDF/DOCX attachments, and marks them read
-  once every attachment is successfully processed — so nothing gets
-  double-counted, and a failed attachment stays unread for automatic retry.
-- Each Gmail attachment is tracked independently. An email with several resume
-  attachments creates one applicant per attachment, and an already-processed
-  attachment is skipped without rerunning evaluation or sending another email.
-- If Gemini can't confidently extract a name/email from the resume text,
-  it falls back to whatever was on the upload form or the email's "From"
-  header.
-- Only top-level MIME attachments are inspected. Resumes nested inside another
-  multipart part are not supported and will stay unread for manual review.
-- This is an MVP: no login/auth is on the dashboard routes. Since it can
-  send emails on your behalf, don't deploy it publicly without adding
-  authentication first (e.g. Flask-Login) — happy to add that next.
-
-## Gmail role routing
-
-Set `GMAIL_ROLE_MAP_JSON` to route incoming Gmail applications to a role. The
-value is a JSON object with optional `recipients` and `labels` sections. Every
-value must be a valid role slug from `services/roles.py` or `ROLES_FILE`.
-
-```dotenv
-GMAIL_ROLE_MAP_JSON={"recipients":{"backend-jobs@example.com":"backend-developer"},"labels":{"Applications/Backend":"backend-developer","Applications/Frontend":"frontend-developer","Applications/Product":"product-manager"}}
-```
-
-Behavior:
-
-- Recipient addresses are matched first, using `To`, `Cc`, `Delivered-To`, and
-  `X-Original-To` (not `From`). Matching is exact after trimming/lowercasing;
-  plus-addresses and aliases are not expanded. Labels are used only when no
-  recipient matches.
-- An exact single-role match creates a normal evaluation. Multiple distinct
-  roles from the same source are **ambiguous**: no role is guessed, label
-  fallback is not used after an ambiguous recipient match, and the applicant is
-  stored as `needs_review` with an explanation.
-- No match also stores `needs_review`; it never falls back to the legacy
-  single-job screening flow.
-- Configured label names are added to the Gmail search query. Without extra
-  labels the existing `GMAIL_LABEL` query is unchanged.
-- Invalid JSON, unknown role slugs, and duplicate keys after normalization
-  prevent the app from starting instead of silently disabling routing.
-- If Gmail does not provide an attachment ID, a deterministic fallback is used:
-  `fallback:<message_id>:<top-level-part-index>:<sha256>`. Identical files in
-  different parts remain distinct. If message content or part order changes,
-  the same attachment may be processed as a new record rather than merged.
-- An email's role mapping applies to all of its attachments.
-
-## Deploying to Render with Docker
-
-The repo ships a `Dockerfile` and `render.yaml`. The one thing that's genuinely
-different about a server deploy: **there's no browser on Render to complete
-the Gmail OAuth popup.** So you authenticate once on your own machine, then
-hand the server the resulting token instead of it logging in itself.
-
-### 1. Generate your token locally first (if you haven't already)
-
-```bash
-uv run python app.py
-```
-Open the dashboard, click "Check inbox," complete the Google login in the
-browser popup. This creates `instance/token.json` and you'll also have
-`instance/credentials.json` from the earlier OAuth client setup.
-
-### 2. Push this repo to GitHub
-
-`credentials.json`, `token.json`, `.env`, and `instance/` are already
-excluded via `.dockerignore` and should also be in your `.gitignore` —
-**never commit these.** They go into Render as environment variables instead
-(step 4).
-
-### 3. Create the Render service
-
-- Render dashboard → New → **Blueprint** → point it at your repo. Render
-  will read `render.yaml` and set up the service, disk, and env var slots
-  automatically.
-- Alternatively: New → **Web Service** → Docker runtime → point at the repo
-  (skip the blueprint and configure the pieces below manually).
-
-### 4. Set environment variables (Render dashboard → Environment)
-
-| Variable | Value |
-|---|---|
-| `GEMINI_API_KEY` | your real key |
-| `JOB_TITLE`, `JOB_DESCRIPTION`, `REQUIRED_SKILLS` | your role details |
-| `RECRUITER_NAME`, `RECRUITER_EMAIL` | your sender identity |
-| `GMAIL_ROLE_MAP_JSON` | optional recipient/label-to-role mapping (see above) |
-| `GMAIL_CREDENTIALS_JSON` | paste the **entire contents** of your local `instance/credentials.json` |
-| `GMAIL_TOKEN_JSON` | paste the **entire contents** of your local `instance/token.json` |
-
-`SECRET_KEY` is auto-generated by the blueprint. `GEMINI_MODEL`, `GMAIL_LABEL`,
-`AUTO_SEND_REJECTIONS`, `MIN_SCORE_TO_ADVANCE` already have sensible defaults
-in `render.yaml` — override any of them if you want. `GMAIL_ROLE_MAP_JSON` is
-blank by default, so set it if you want automatic Gmail role assignment.
-
-On first boot, the app writes those two JSON env vars out to
-`instance/credentials.json` / `instance/token.json` on the persistent disk
-(see `_bootstrap_from_env` in `services/gmail_service.py`), and from then on
-behaves exactly like the local version — including refreshing the token
-automatically when it expires, writing the refreshed one back to that same
-disk file so it survives restarts.
-
-### 5. Attach a persistent disk
-
-The blueprint already does this (`/app/instance`, 1GB). If you're setting
-the service up manually instead, add a disk mounted at `/app/instance` —
-without it, your SQLite database *and* the bootstrapped Gmail credentials
-get wiped on every redeploy, since Render's container filesystem is
-otherwise ephemeral.
-
-### 6. Deploy and verify
-
-Once it's live, hit `https://your-service.onrender.com/` — it should load
-the dashboard. Click "Check inbox" to confirm Gmail auth is working without
-needing any browser interaction on the server side.
-
-> Reminder: there's still no login on the dashboard routes (see note above).
-> A public Render URL that can send email on your behalf without auth is a
-
-
-
-<div align="center">
-
-# 🤖 Recruiter Agent
-
-### AI-Powered Recruitment Automation Platform
-
-Automatically screen resumes with Gemini, manage applicants, integrate with Gmail, and keep humans in control of hiring decisions.
-
-<br>
-
-![Python](https://img.shields.io/badge/Python-3.10+-181717?style=for-the-badge&logo=python)
-![Flask](https://img.shields.io/badge/Flask-3.0-181717?style=for-the-badge&logo=flask)
-![Gemini](https://img.shields.io/badge/Gemini-AI-181717?style=for-the-badge&logo=google)
-![SQLite](https://img.shields.io/badge/SQLite-181717?style=for-the-badge&logo=sqlite)
-![Docker](https://img.shields.io/badge/Docker-181717?style=for-the-badge&logo=docker)
-![Render](https://img.shields.io/badge/Render-181717?style=for-the-badge&logo=render)
-![License](https://img.shields.io/badge/MIT-181717?style=for-the-badge)
-
-</div>
-
----
-
-# Overview
-
-Recruiter Agent is an AI-powered hiring automation platform that processes resumes from both Gmail and a public application portal.
-
-The system extracts resume content, evaluates candidates using Google's Gemini model against configurable job requirements, assigns a match score, and routes applicants through a human-in-the-loop approval workflow before acceptance emails are sent.
-
----
-
-# Features
-
-## AI
-
-- Gemini Resume Screening
-- AI Match Scoring
-- Structured JSON Responses
-- Prompt Engineering
-- Human-in-the-Loop Decisions
-
----
-
-## Recruitment
-
-- Resume Upload Portal
-- Gmail Inbox Processing
-- PDF Resume Parsing
-- DOCX Resume Parsing
-- Automatic Applicant Classification
-- Approval Queue
-- Rejection Queue
-
----
-
-## Automation
-
-- Automatic Resume Extraction
-- Automatic Gmail Processing
-- Email Notifications
-- Duplicate Email Detection
-- Applicant Tracking
-- Retry Handling
-- Persistent Storage
-
----
-
-## Backend
-
-- Flask
-- SQLAlchemy
-- SQLite
-- Gmail API
-- Google OAuth
-- REST Endpoints
-
----
-
-## Deployment
-
-- Docker
-- Render
-- uv
-- Environment Configuration
-
----
-
-# Architecture
-
-```text
-                    Applicants
-                   /          \
-                  /            \
-         Upload Portal      Gmail Inbox
-                  \            /
-                   \          /
-                Resume Parser
-                       │
-                       ▼
-              PDF / DOCX Extraction
-                       │
-                       ▼
-                Gemini AI Screening
-                       │
-              Match Score + Reasoning
-                       │
-          ┌────────────┴─────────────┐
-          ▼                          ▼
- Approved (Pending)           Rejected
-          │                          │
- Human Approval               Auto Reject
-          │                          │
-          ▼                          ▼
- Acceptance Email           Rejection Email
-```
-
----
-
-# Workflow
-
-1. Applicant submits a resume.
-2. Resume text is extracted.
-3. Gemini evaluates the resume.
-4. AI generates:
-   - Match score
-   - Candidate information
-   - Reasoning
-5. Applicant is stored in SQLite.
-6. Approved applicants wait for recruiter approval.
-7. Acceptance email is sent after manual approval.
-8. Rejected candidates can be automatically notified.
-
----
-
-# Tech Stack
-
-| Category | Technologies |
-|-----------|--------------|
-| Language | Python |
-| Framework | Flask |
-| AI | Gemini |
-| Database | SQLite |
-| ORM | SQLAlchemy |
-| Email | Gmail API |
-| Resume Parsing | PyPDF, python-docx |
-| Deployment | Docker, Render |
-| Package Manager | uv |
-
----
-
-# Folder Structure
-
-```text
-recruiter-agent/
-
-├── services/
-│   ├── pipeline.py
-│   ├── gmail_service.py
-│   ├── gemini_service.py
-│   ├── resume_parser.py
-│   └── email_templates.py
-│
-├── templates/
-│
-├── instance/
-│
-├── app.py
-├── config.py
-├── models.py
-├── Dockerfile
-├── render.yaml
-└── pyproject.toml
-```
-
----
-
-# Key Components
-
-### Resume Parser
-
-- PDF Support
-- DOCX Support
-
-### Gemini AI
-
-- Resume Analysis
-- Candidate Scoring
-- Skill Matching
-- Structured Output
-
-### Gmail Integration
-
-- Read Applications
-- Send Emails
-- OAuth Authentication
-
-### Dashboard
-
-- Applicant Statistics
-- Approval Queue
-- Rejection Queue
-- Applicant Lists
-
----
-
-# Local Setup
+| Layer | Technology |
+| --- | --- |
+| Application | Python, Flask, Jinja, Werkzeug |
+| Persistence | Flask-SQLAlchemy, SQLite by default |
+| AI screening | Google Gemini API, structured evaluation validation |
+| Email | Gmail API, OAuth 2.0 |
+| Document parsing | pypdf, python-docx |
+| Packaging/deployment | uv, Docker, Gunicorn, Render |
+
+## Quick start
+
+### 1. Prerequisites
+
+- Git, [uv](https://docs.astral.sh/uv/) and Python 3.10 or newer (Python 3.12 recommended, matching Docker).
+- A Gemini API key and access to the selected Gemini model for AI screening.
+- A Gmail account and Google Cloud OAuth desktop client credentials **only** if you want Gmail intake or sending.
+- Write access to the local `instance/` directory (resumes, SQLite and OAuth token).
+
+### 2. Install
 
 ```bash
 git clone https://github.com/Phinix-Morgan/recruiter-agent.git
-
 cd recruiter-agent
-
-uv sync
-
+uv python install 3.12
+uv sync --locked --python 3.12
 cp .env.example .env
-
-uv run python app.py
 ```
 
----
+Use `Copy-Item .env.example .env` on PowerShell if needed. Generate a unique Flask secret:
 
-# Docker
+```bash
+uv run python -c "import secrets; print(secrets.token_hex(32))"
+```
+
+### 3. Configure
+
+Edit the repository-root `.env` and use a valid Gemini model available to your account. Example for development with automated rejection sending disabled:
+
+```dotenv
+SECRET_KEY=REPLACE_WITH_GENERATED_SECRET
+GEMINI_API_KEY=YOUR_GEMINI_API_KEY
+GEMINI_MODEL=gemini-3.5-flash
+MIN_SCORE_TO_ADVANCE=65
+RECRUITER_NAME=Hiring Team
+RECRUITER_EMAIL=your-inbox@gmail.com
+GMAIL_LABEL=Applications
+AUTO_SEND_REJECTIONS=true
+```
+
+**Important: the current rejection flag is inverted.** In [config.py](config.py), the boolean is computed by comparing the string to `"false"`. Therefore the literal `AUTO_SEND_REJECTIONS=true` disables automatic rejection sending, while `AUTO_SEND_REJECTIONS=false` (including the application's default when unset) enables it. This contradicts the variable's name and example-file comments. Until that code is corrected, explicitly use `true` for development and review-only rejection sending, and verify the effective value before processing real applicants. Do not rely on the default.
+
+### 4. Run locally
+
+```bash
+uv run flask --app app run --host 127.0.0.1 --port 5000
+```
+
+- Recruiter dashboard: http://127.0.0.1:5000/
+- Applicant form: http://127.0.0.1:5000/apply
+
+The application automatically creates tables for a new SQLite database. No separate database server is required. An existing pre-multi-role database requires the migration below.
+
+The code also supports `uv run python app.py`, but that entry point binds all interfaces with debug mode enabled. Prefer the localhost-only Flask command for development.
+
+## Usage
+
+### Web application flow
+
+1. Open `/apply`, enter applicant identity, select a role and upload a text-readable PDF or DOCX resume.
+2. The server stores the upload, extracts its text, evaluates it against the selected role, validates the response and records the application. The upload request is limited to 8 MiB.
+3. Review advance recommendations from the recruiter dashboard; approving an applicant sends the acceptance email through configured Gmail.
+4. Review rejection recommendations and uncertain cases before taking action. The current dashboard lists `approved_pending` and `rejected_pending` applicants; it does not provide a dedicated `needs_review` queue or reassignment/re-evaluation workflow. Those records are persisted and require an additional operator workflow.
+5. Consult approved/rejected lists for recorded decisions.
+
+Use synthetic or consented sample resumes when testing; a live Gmail token can send actual emails.
+
+### Gmail integration (optional)
+
+1. In Google Cloud Console, enable Gmail API for your project, configure the OAuth consent screen, and create a **Desktop app** OAuth client. If in testing mode, register the authorized mailbox as a test user.
+2. Download the OAuth client JSON into `instance/credentials.json` (or the path in `GMAIL_CREDENTIALS_FILE`).
+3. Create the configured Gmail label (default `Applications`), label test applications, and ensure they are unread.
+4. Set `GMAIL_ROLE_MAP_JSON` so the inbox applications map to a valid role. Start the server and click **Check inbox** to complete browser OAuth consent. The client writes the authorized-user token to `instance/token.json`.
+5. Subsequent checks use the saved token, refreshing it when possible. Protect it as a secret: the app requests Gmail read, send and modify scopes.
+
+Each click checks up to 20 unread matching messages by default. Only supported top-level PDF/DOCX attachments are processed. The service marks a message read after all relevant attachments succeed, leaves failed messages unread for retry, and uses stored attachment IDs/keys to prevent duplicates. There is no background mailbox polling scheduler in the current app.
+
+### Map Gmail applications to roles
+
+Use a single-line JSON object in `.env`:
+
+```dotenv
+GMAIL_ROLE_MAP_JSON='{"recipients":{"backend-jobs@example.com":"backend-developer"},"labels":{"Applications/Backend":"backend-developer","Applications/Product":"product-manager"}}'
+```
+
+Create the matching mailbox/labels before using this example and substitute your real addresses. Recipient matches take precedence over labels. Ambiguous recipient mappings do not fall back to labels. Missing or ambiguous matches are recorded for review and skip automatic role evaluation.
+
+## Role registry and evaluation policy
+
+The canonical registry lives in [services/roles.py](services/roles.py): software engineering, systems/embedded, web/mobile, AI/ML, data, infrastructure, security, QA, support, product, business analysis and design roles.
+
+To add a role or replace an existing definition, create an external JSON file and point `ROLES_FILE` to it. The overlay replaces an entire definition for a matching slug, not individual fields.
+
+```json
+{
+  "roles": [
+    {
+      "slug": "python-engineer",
+      "title": "Python Engineer",
+      "category": "Engineering",
+      "summary": "Build and maintain Python services.",
+      "required_skills": ["Python", "Git"],
+      "preferred_skills": ["Flask", "PostgreSQL"],
+      "experience_expectations": "Evidence of building maintainable services.",
+      "evaluation_focus": ["Code quality", "Testing", "API design"],
+      "min_score_to_advance": 70
+    }
+  ]
+}
+```
+
+All fields except the threshold are required; a role threshold overrides `MIN_SCORE_TO_ADVANCE`. The legacy `JOB_TITLE`, `JOB_DESCRIPTION` and `REQUIRED_SKILLS` settings are not a substitute for the role registry used in the main multi-role evaluation path.
+
+### How decisions are produced
+
+1. Resolve the canonical role and extract resume text. Missing/invalid role or extraction failure short-circuits model screening.
+2. Gemini produces a structured recommendation, score, confidence, reasons, supporting quotes, skill gaps and uncertainties.
+3. The validation layer verifies supporting quotes against the actual extracted resume. Lack of evidence is distinguished from demonstrated absence; model-provided candidate identity is not used as trusted contact information.
+4. The deterministic decision policy applies the role threshold and review conditions. Low confidence, material uncertainty, invalid output or inconsistent evidence leads to `needs_review`.
+5. Store decision metadata and role version with the applicant; communicate decisions according to the configured workflow.
+
+| Database status | Meaning |
+| --- | --- |
+| `approved_pending` | Advance recommendation; requires manual approval to send the acceptance email |
+| `accepted_sent` | Acceptance email sent and status saved |
+| `rejected_pending` | Rejection recommendation awaiting manual action |
+| `rejected` | Rejected status; automatic sending depends on effective configuration and may fail |
+| `needs_review` | Insufficient, uncertain, invalid or conflicting evaluation; no automatic decision |
+
+The confidence label is model-reported, not a calibrated probability. A stored decision status is not proof of email delivery.
+
+## Configuration reference
+
+| Variable | Purpose |
+| --- | --- |
+| `SECRET_KEY` | Flask secret; set a strong unique value |
+| `GEMINI_API_KEY`, `GEMINI_MODEL` | Gemini credentials and model identifier |
+| `MIN_SCORE_TO_ADVANCE` | Default score threshold (65) |
+| `ROLES_FILE` | Optional complete-role JSON overlay |
+| `GMAIL_LABEL`, `GMAIL_ROLE_MAP_JSON` | Inbox selection and role assignment |
+| `GMAIL_CREDENTIALS_FILE`, `GMAIL_TOKEN_FILE` | Local OAuth file locations |
+| `GMAIL_CREDENTIALS_JSON`, `GMAIL_TOKEN_JSON` | Raw JSON secrets for headless first-use provisioning |
+| `RECRUITER_NAME`, `RECRUITER_EMAIL` | Recruiter identity and contact details |
+| `AUTO_SEND_REJECTIONS` | Inverted in current code; literal `true` disables automatic rejection emails |
+| `INSTANCE_DIR`, `UPLOAD_FOLDER` | Persistent data and resume upload paths |
+| `DATABASE_URL` | Override default SQLite URI (additional DB driver may be required) |
+| `HEADLESS` / `RENDER` | Prevent browser OAuth on a headless server when set |
+| `PORT` | Server port for Python/Gunicorn entry points |
+
+## Routes
+
+| Method | Path | Purpose |
+| --- | --- | --- |
+| GET | `/` | Recruiter dashboard |
+| GET/POST | `/apply` | Application upload |
+| POST | `/check-inbox` | Pull labeled unread Gmail attachments |
+| POST | `/approve/<applicant_id>` | Send acceptance for pending-approved applicant |
+| POST | `/reject/<applicant_id>` | Manually reject and send an email when an address exists |
+| GET | `/approved-list` | Approved and accepted applicants |
+| GET | `/rejected-list` | Rejected and pending-rejection applicants |
+
+These are Flask form/navigation routes, not an authenticated REST API.
+
+## Existing database migration
+
+Fresh databases require no migration. For an existing SQLite deployment using the older schema, stop the app, back up the database, then run:
+
+```bash
+uv run python -m scripts.migrate_multi_role --database instance/recruitment.db
+```
+
+Use the actual database path if customized. The migration script validates the old schema, makes a timestamped verified backup, adds nullable role/evaluation fields and indexes, checks row preservation and is safe to rerun against the same migrated schema. Review the script's output before restarting. It does not automatically re-evaluate historic applicants.
+
+## Testing
+
+```bash
+uv run python -m unittest discover -s tests
+```
+
+Tests cover the role registry, role mapping, evidence validation, model response handling, applicant persistence, Gmail parsing, pipeline decisions, migration and Flask routes. Use isolated test data and mocked external services, not a real recruitment mailbox.
+
+## Container and deployment
+
+The included Dockerfile installs from the uv lockfile and serves Flask through Gunicorn on port 8000. Build from the repository root:
 
 ```bash
 docker build -t recruiter-agent .
-
-docker run -p 5000:5000 recruiter-agent
+docker run --rm --env-file .env -e HEADLESS=true \
+  -p 127.0.0.1:8000:8000 \
+  -v recruiter-agent-data:/app/instance recruiter-agent
 ```
 
----
+Open http://127.0.0.1:8000. For Gmail in the container, provide valid locally generated credentials/token via secure JSON environment configuration or the mounted persistent directory. Ensure any role overlay is also mounted or present. Headless authentication bootstraps files only if absent; update persisted token files securely when rotating credentials.
 
-# Deployment
+The Render Blueprint in `render.yaml` configures a Docker web service, Gunicorn, environment variables and a persistent disk at `/app/instance`. Review it before deployment; supply secrets through Render settings and verify the effective rejection flag. Keep the SQLite database, resumes and OAuth files on a persistent volume.
 
-Supports deployment on:
+**Public deployment is not recommended without additional security work.** The current dashboard and administrative routes have no implemented login/role authorization or CSRF protection. Protect all recruiter controls, enforce upload validation and retention, implement an actual manual review workflow, test concurrent operations and email idempotency, and disable automated rejection sending until the flag is corrected and reviewed.
 
-- Render
-- Docker
-- Any Linux VPS
+## Responsible use and limitations
 
----
+- Treat all model evaluations as recommendations, not definitive measures of applicant ability. Human review should include candidates the model might miss.
+- The system transmits extracted resume text to Gemini; obtain the appropriate consent and protect personal data, credentials, stored resumes and backups.
+- No OCR pipeline is included for scanned/image-only PDFs; unsupported or empty extracted text requires review.
+- Resume quote validation and conservative review flags reduce unsupported decisions but do not establish model fairness, accuracy or absence of bias.
+- There is no dedicated `needs_review` workflow or production-grade administrative authorization yet. Do not expose real candidate data or live sending controls publicly in its current form.
 
-# Screenshots
+## Repository layout
 
-| Dashboard | Applicant Upload |
-|------------|------------------|
-| Image Here | Image Here |
+```text
+recruiter-agent/
+├── app.py                       # Flask application and routes
+├── config.py                    # Environment configuration
+├── models.py                    # Applicant database model
+├── services/                    # Roles, role routing, resume parser, Gemini,
+│                               # validation, decision pipeline and Gmail
+├── templates/                   # Applicant and recruiter interfaces
+├── scripts/migrate_multi_role.py
+├── tests/                       # Unit and integration tests
+├── .env.example
+├── pyproject.toml
+├── uv.lock
+├── Dockerfile
+└── render.yaml
+```
 
-| Gmail Integration | Approval Queue |
-|-------------------|----------------|
-| Image Here | Image Here |
+## License
 
----
-
-# Future Improvements
-
-- Multi-role hiring
-- Calendar scheduling
-- Interview management
-- Authentication
-- Admin roles
-- Analytics dashboard
-- Resume embeddings
-- RAG-powered candidate search
-- Multi-company support
-
----
-
-# License
-
-MIT License
-
----
-
-<div align="center">
-
-### Built with Flask • Gemini • Gmail API • SQLAlchemy • Docker • Render
-
-</div>
+No standalone license file is currently included. Confirm the repository's licensing terms before redistribution.
