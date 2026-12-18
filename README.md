@@ -275,4 +275,4 @@ recruiter-agent/
 
 ## License
 
-No standalone license file is currently included. Confirm the repository's licensing terms before redistribution.
+The previous README identified this project as MIT-licensed, but no standalone license file is currently included. Confirm the intended licensing terms before redistribution.
